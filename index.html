@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kompresor Video Cepat & Ringan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+        }
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #1e293b;
+            border-radius: 999px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #6366f1;
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -6px;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
+        .preset-card {
+            transition: all 0.2s ease;
+        }
+        .preset-card.active {
+            background-color: rgba(99, 102, 241, 0.14);
+            border-color: #6366f1;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-indigo-500 selection:text-white">
+
+    <!-- Navbar Minimalis -->
+    <header class="border-b border-slate-800/80 bg-slate-950/70 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/20">
+                    <i data-lucide="zap" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold text-white leading-none">VidPress</h1>
+                    <span class="text-[11px] text-slate-400">Kompresor Video Instan</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-full flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    Maks. 150 MB
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-grow max-w-3xl w-full mx-auto px-4 py-8">
+
+        <!-- Alert Box -->
+        <div id="alertBox" class="hidden mb-6 p-4 rounded-2xl border text-sm flex items-start gap-3">
+            <i id="alertIcon" data-lucide="alert-circle" class="w-5 h-5 shrink-0 mt-0.5"></i>
+            <div class="flex-1">
+                <p id="alertMessage" class="font-medium leading-relaxed"></p>
+            </div>
+            <button onclick="hideAlert()" class="text-slate-400 hover:text-white p-1">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- TAHAP 1: Area Unggah Video -->
+        <section id="uploadSection" class="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 sm:p-10 shadow-xl">
+            <div class="text-center max-w-md mx-auto mb-6">
+                <h2 class="text-xl sm:text-2xl font-bold text-white mb-2">Perkecil Ukuran Video Tanpa Ribet</h2>
+                <p class="text-sm text-slate-400">Diproses langsung di perangkat Anda. Cepat, aman, dan bisa dibuka di HP maupun Laptop.</p>
+            </div>
+
+            <!-- Dropzone -->
+            <div id="dropZone" class="border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-slate-950/60 rounded-2xl p-8 sm:p-10 text-center transition-all cursor-pointer relative group">
+                <input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,video/x-matroska" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+
+                <!-- Idle State -->
+                <div id="uploadIdleState" class="space-y-4">
+                    <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center mx-auto group-hover:scale-105 transition-transform">
+                        <i data-lucide="upload-cloud" class="w-7 h-7"></i>
+                    </div>
+                    <div>
+                        <p class="text-base font-semibold text-white">Ketuk untuk memilih video atau seret ke sini</p>
+                        <p class="text-xs text-slate-400 mt-1">Format MP4, WebM, MOV, MKV • Batas maksimal 150 MB</p>
+                    </div>
+                    <div class="pt-1">
+                        <span class="inline-flex items-center gap-2 bg-indigo-600 group-hover:bg-indigo-500 text-white text-sm font-medium px-6 py-2.5 rounded-xl transition-colors shadow-lg shadow-indigo-600/20">
+                            <i data-lucide="folder-open" class="w-4 h-4"></i>
+                            Pilih File Video
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Loading / Uploading State -->
+                <div id="uploadLoadingState" class="hidden py-3 space-y-4">
+                    <div class="w-14 h-14 rounded-2xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center mx-auto">
+                        <i data-lucide="loader-2" class="w-7 h-7 animate-spin"></i>
+                    </div>
+                    <div class="space-y-1">
+                        <p id="uploadLoadingTitle" class="text-sm font-semibold text-white">Sedang mengunggah video...</p>
+                        <p id="uploadLoadingDesc" class="text-xs text-slate-400">Membaca metadata & menyiapkan pratinjau...</p>
+                    </div>
+                    <div class="max-w-xs mx-auto bg-slate-800 rounded-full h-2 overflow-hidden">
+                        <div id="uploadProgressBar" class="bg-indigo-500 h-full rounded-full transition-all duration-300 w-1/2"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Info Keunggulan Singkat -->
+            <div class="grid grid-cols-3 gap-3 mt-6 pt-6 border-t border-slate-800/80 text-center">
+                <div>
+                    <p class="text-xs font-semibold text-slate-200">100% Privat</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Tanpa upload server</p>
+                </div>
+                <div class="border-x border-slate-800/80">
+                    <p class="text-xs font-semibold text-slate-200">Kualitas Asli</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Resolusi tetap tajam</p>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-slate-200">Multi Perangkat</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">HP & PC lancar</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAHAP 2: Workspace Pengaturan, Proses, & Hasil -->
+        <section id="workspaceSection" class="hidden space-y-6">
+
+            <!-- Kartu Pratinjau & Info File -->
+            <div class="bg-slate-900/70 border border-slate-800 rounded-3xl p-5 shadow-lg">
+                <div class="flex items-center justify-between gap-4 mb-4">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-slate-800 text-indigo-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="film" class="w-5 h-5"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 id="fileName" class="text-sm font-semibold text-white truncate">video.mp4</h3>
+                            <p id="videoMeta" class="text-xs text-slate-400 mt-0.5">1920x1080 • 00:15</p>
+                        </div>
+                    </div>
+                    <button onclick="resetApp()" class="text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 px-3.5 py-2 rounded-xl transition-colors shrink-0 flex items-center gap-1.5">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        Ganti Video
+                    </button>
+                </div>
+
+                <!-- Video Preview Container -->
+                <div class="relative rounded-2xl overflow-hidden bg-black border border-slate-800 aspect-video max-h-64 mx-auto flex items-center justify-center">
+                    <video id="sourceVideo" class="w-full h-full object-contain" controls playsinline></video>
+                </div>
+
+                <!-- Ringkasan Ukuran -->
+                <div class="grid grid-cols-2 gap-3 mt-4">
+                    <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-3 flex items-center justify-between">
+                        <span class="text-xs text-slate-400">Ukuran Awal</span>
+                        <span id="originalSize" class="text-sm font-bold text-white">0 MB</span>
+                    </div>
+                    <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-3 flex items-center justify-between">
+                        <span class="text-xs text-slate-400">Estimasi Hasil</span>
+                        <span id="estimatedSize" class="text-sm font-bold text-emerald-400">~ 0 MB</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kartu Pilihan Kompresi -->
+            <div id="settingsCard" class="bg-slate-900/70 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-lg space-y-5">
+                <div>
+                    <h3 class="text-base font-bold text-white">Pilih Mode Kompresi</h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Sesuaikan kebutuhan ukuran dan ketajaman gambar video Anda.</p>
+                </div>
+
+                <!-- 4 Pilihan Preset Rapi -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Preset 1 -->
+                    <button type="button" onclick="selectPreset('original_small')" id="preset-original_small" class="preset-card active text-left p-4 rounded-2xl border border-slate-800 bg-slate-950/50 hover:border-slate-700">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-sm font-semibold text-white">Ukuran Kecil, Kualitas Asli</span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-md">Terbaik</span>
+                        </div>
+                        <p class="text-xs text-slate-400 leading-relaxed">Resolusi tetap 100% asli, memangkas ukuran file hingga ±40% tanpa pecah.</p>
+                    </button>
+
+                    <!-- Preset 2 -->
+                    <button type="button" onclick="selectPreset('balanced')" id="preset-balanced" class="preset-card text-left p-4 rounded-2xl border border-slate-800 bg-slate-950/50 hover:border-slate-700">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-sm font-semibold text-white">Seimbang (Sosmed / WA)</span>
+                            <span class="text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 px-2 py-0.5 rounded-md">Hemat ±60%</span>
+                        </div>
+                        <p class="text-xs text-slate-400 leading-relaxed">Cocok untuk dikirim via WhatsApp, Instagram, atau TikTok dengan cepat.</p>
+                    </button>
+
+                    <!-- Preset 3 -->
+                    <button type="button" onclick="selectPreset('light')" id="preset-light" class="preset-card text-left p-4 rounded-2xl border border-slate-800 bg-slate-950/50 hover:border-slate-700">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-sm font-semibold text-white">Kompresi Ringan (HD)</span>
+                            <span class="text-[10px] font-semibold bg-slate-800 text-slate-300 px-2 py-0.5 rounded-md">Hemat ±25%</span>
+                        </div>
+                        <p class="text-xs text-slate-400 leading-relaxed">Bitrate tinggi untuk menjaga detail maksimal seperti file master.</p>
+                    </button>
+
+                    <!-- Preset 4 -->
+                    <button type="button" onclick="selectPreset('extreme')" id="preset-extreme" class="preset-card text-left p-4 rounded-2xl border border-slate-800 bg-slate-950/50 hover:border-slate-700">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-sm font-semibold text-white">Super Hemat Kuota</span>
+                            <span class="text-[10px] font-semibold bg-amber-500/15 text-amber-400 px-2 py-0.5 rounded-md">Hemat ±80%</span>
+                        </div>
+                        <p class="text-xs text-slate-400 leading-relaxed">Ukuran file super kecil untuk menghemat penyimpanan dan kuota internet.</p>
+                    </button>
+                </div>
+
+                <!-- Pilihan Format Output Langsung Sebelum Kompresi -->
+                <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-4">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i data-lucide="file-video" class="w-4 h-4 text-indigo-400"></i>
+                            Format Tipe File Output
+                        </span>
+                        <span id="formatLabel" class="text-[11px] font-semibold text-indigo-400">Otomatis (Terbaik)</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="setOutputFormat('auto')" id="fmt-auto" class="fmt-btn active py-2.5 px-3 rounded-xl border border-indigo-500 bg-indigo-500/15 text-xs font-semibold text-white transition-all text-center">
+                            Otomatis
+                        </button>
+                        <button type="button" onclick="setOutputFormat('mp4')" id="fmt-mp4" class="fmt-btn py-2.5 px-3 rounded-xl border border-slate-800 bg-slate-900/80 text-xs font-medium text-slate-300 hover:border-slate-700 transition-all text-center">
+                            MP4 (.mp4)
+                        </button>
+                        <button type="button" onclick="setOutputFormat('webm')" id="fmt-webm" class="fmt-btn py-2.5 px-3 rounded-xl border border-slate-800 bg-slate-900/80 text-xs font-medium text-slate-300 hover:border-slate-700 transition-all text-center">
+                            WebM (.webm)
+                        </button>
+                    </div>
+                    <input type="hidden" id="formatSelect" value="auto">
+                </div>
+
+                <!-- Pengaturan Lanjutan (Collapsible agar tidak semrawut) -->
+                <div class="border border-slate-800/80 rounded-2xl bg-slate-950/40 overflow-hidden">
+                    <button type="button" onclick="toggleAdvanced()" class="w-full px-4 py-3 flex items-center justify-between text-xs font-medium text-slate-300 hover:text-white">
+                        <span class="flex items-center gap-2">
+                            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-slate-400"></i>
+                            Pengaturan Manual (Resolusi & Bitrate)
+                        </span>
+                        <i id="advancedChevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform"></i>
+                    </button>
+                    <div id="advancedPanel" class="hidden px-4 pb-4 pt-2 border-t border-slate-800/80 space-y-4">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="text-slate-400">Skala Resolusi Video</span>
+                                <span id="resLabel" class="font-semibold text-indigo-400">100% (Asli)</span>
+                            </div>
+                            <select id="resolutionSelect" class="w-full bg-slate-900 border border-slate-700 text-white text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-indigo-500">
+                                <option value="1">100% — Ukuran Resolusi Asli</option>
+                                <option value="0.75">75% — Sedikit Lebih Kecil</option>
+                                <option value="0.5">50% — Setengah Resolusi (Cepat)</option>
+                                <option value="0.35">35% — Ukuran Mini</option>
+                            </select>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="text-slate-400">Target Bitrate Video</span>
+                                <span id="bitrateLabel" class="font-semibold text-indigo-400">1800 kbps</span>
+                            </div>
+                            <input type="range" id="bitrateSlider" min="300" max="6000" step="100" value="1800" class="w-full">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tombol Mulai Kompresi -->
+                <button id="compressBtn" onclick="startCompression()" class="w-full bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white font-semibold py-3.5 px-6 rounded-2xl transition-all shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 text-sm">
+                    <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+                    <span>Mulai Kompresi Video</span>
+                </button>
+            </div>
+
+            <!-- Kartu Proses Ekspor Realtime -->
+            <div id="progressSection" class="hidden bg-slate-900/90 border border-indigo-500/30 rounded-3xl p-6 shadow-xl space-y-5">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2 text-indigo-400 text-xs font-semibold">
+                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-ping"></span>
+                        <span>PROSES EKSPOR REAL-TIME</span>
+                    </div>
+                    <span id="progressPercent" class="text-xl font-bold text-white">0%</span>
+                </div>
+
+                <!-- Bar Progress -->
+                <div class="space-y-2">
+                    <div class="w-full bg-slate-800 rounded-full h-3 overflow-hidden">
+                        <div id="progressBar" class="bg-gradient-to-r from-indigo-500 to-emerald-400 h-full rounded-full transition-all duration-150" style="width: 0%"></div>
+                    </div>
+                    <p id="progressStatus" class="text-xs text-slate-400">Menyiapkan mesin kompresi...</p>
+                </div>
+
+                <!-- Statistik Live -->
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+                        <span class="text-[11px] text-slate-400 block">Durasi</span>
+                        <span id="rtDuration" class="text-xs sm:text-sm font-semibold text-white mt-0.5 block">00:00 / 00:00</span>
+                    </div>
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+                        <span class="text-[11px] text-slate-400 block">Ukuran Live</span>
+                        <span id="rtCurrentSize" class="text-xs sm:text-sm font-semibold text-emerald-400 mt-0.5 block">0 KB</span>
+                    </div>
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+                        <span class="text-[11px] text-slate-400 block">Sisa Waktu</span>
+                        <span id="rtEta" class="text-xs sm:text-sm font-semibold text-amber-400 mt-0.5 block">Menghitung...</span>
+                    </div>
+                </div>
+
+                <div class="pt-1 flex items-center justify-between gap-4">
+                    <p class="text-[11px] text-slate-500">Jangan tutup halaman selama proses berlangsung.</p>
+                    <button onclick="cancelCompression()" class="text-xs font-medium text-rose-400 hover:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 px-3.5 py-2 rounded-xl transition-colors shrink-0">
+                        Batalkan
+                    </button>
+                </div>
+            </div>
+
+            <!-- Kartu Hasil Kompresi -->
+            <div id="resultSection" class="hidden bg-slate-900/80 border border-emerald-500/30 rounded-3xl p-6 shadow-xl space-y-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                        <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-white">Kompresi Video Selesai!</h3>
+                        <p id="savedBadge" class="text-xs font-medium text-emerald-400 mt-0.5">Ukuran berkurang 50%</p>
+                    </div>
+                </div>
+
+                <!-- Perbandingan Ukuran -->
+                <div class="grid grid-cols-2 gap-3 bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
+                    <div>
+                        <span class="text-xs text-slate-400 block">Ukuran Sebelumnya</span>
+                        <span id="resOldSize" class="text-base font-semibold text-slate-300 line-through">0 MB</span>
+                    </div>
+                    <div class="border-l border-slate-800 pl-4">
+                        <span class="text-xs text-slate-400 block">Ukuran Sekarang</span>
+                        <div class="flex items-center gap-2">
+                            <span id="resNewSize" class="text-lg font-bold text-emerald-400">0 MB</span>
+                            <span id="resFileFormat" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">MP4</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pratinjau Hasil -->
+                <div class="rounded-2xl overflow-hidden bg-black border border-slate-800 aspect-video max-h-60 mx-auto">
+                    <video id="resultVideo" class="w-full h-full object-contain" controls playsinline></video>
+                </div>
+
+                <!-- Tombol Aksi -->
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <button type="button" id="downloadBtn" onclick="triggerDownload()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold py-3.5 px-5 rounded-2xl transition-all shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 text-sm cursor-pointer">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Unduh Video Hasil</span>
+                    </button>
+                    <button type="button" onclick="compressAgain()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium py-3.5 px-5 rounded-2xl transition-colors text-sm flex items-center justify-center gap-2">
+                        <i data-lucide="sliders" class="w-4 h-4"></i>
+                        <span>Ubah Pengaturan</span>
+                    </button>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Canvas Tersembunyi untuk Rendering -->
+        <canvas id="processCanvas" class="hidden"></canvas>
+    </main>
+
+    <!-- Footer Singkat -->
+    <footer class="border-t border-slate-800/60 py-5 text-center text-xs text-slate-500">
+        <p>VidPress — Kompresi video cepat langsung di browser tanpa mengunggah file ke server.</p>
+    </footer>
+
+    <script>
+        lucide.createIcons();
+
+        const MAX_FILE_SIZE_MB = 150;
+        const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+
+        let currentFile = null;
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let isCompressing = false;
+        let isFinalizing = false;
+        let animationFrameId = null;
+        let audioCtx = null;
+        let audioSourceNode = null;
+        let compressedBlobUrl = null;
+        let compressedFileName = 'video_kompres.mp4';
+        let activeVideoEncoder = null;
+        let activeAudioEncoder = null;
+
+        const videoInput = document.getElementById('videoInput');
+        const dropZone = document.getElementById('dropZone');
+        const sourceVideo = document.getElementById('sourceVideo');
+        const resultVideo = document.getElementById('resultVideo');
+        const formatSelect = document.getElementById('formatSelect');
+        const resolutionSelect = document.getElementById('resolutionSelect');
+        const bitrateSlider = document.getElementById('bitrateSlider');
+
+        // Helper Alert
+        function showAlert(msg, type = 'error') {
+            const box = document.getElementById('alertBox');
+            const text = document.getElementById('alertMessage');
+            const icon = document.getElementById('alertIcon');
+
+            text.textContent = msg;
+            box.className = 'mb-6 p-4 rounded-2xl border text-sm flex items-start gap-3 ' +
+                (type === 'error'
+                    ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
+                    : 'bg-indigo-500/10 border-indigo-500/30 text-indigo-200');
+            icon.setAttribute('data-lucide', type === 'error' ? 'alert-circle' : 'info');
+            box.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function hideAlert() {
+            document.getElementById('alertBox').classList.add('hidden');
+        }
+
+        // Format Ukuran & Durasi
+        function formatBytes(bytes) {
+            if (!bytes || bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function formatDuration(seconds) {
+            if (!seconds || isNaN(seconds) || !isFinite(seconds)) return '00:00';
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60);
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        // Drag & Drop Events
+        ['dragenter', 'dragover'].forEach(evt => {
+            dropZone.addEventListener(evt, e => {
+                e.preventDefault();
+                dropZone.classList.add('border-indigo-500', 'bg-indigo-500/5');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(evt => {
+            dropZone.addEventListener(evt, e => {
+                e.preventDefault();
+                dropZone.classList.remove('border-indigo-500', 'bg-indigo-500/5');
+            });
+        });
+
+        dropZone.addEventListener('drop', e => {
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                handleFileSelection(e.dataTransfer.files[0]);
+            }
+        });
+
+        videoInput.addEventListener('change', e => {
+            if (e.target.files && e.target.files.length > 0) {
+                handleFileSelection(e.target.files[0]);
+            }
+        });
+
+        // Proses Unggah / Membaca File Lokal
+        function handleFileSelection(file) {
+            hideAlert();
+
+            if (!file.type.startsWith('video/') && !/\.(mp4|webm|mov|mkv|avi)$/i.test(file.name)) {
+                showAlert('Format file tidak didukung. Harap pilih file video (MP4, WebM, MOV, MKV).');
+                videoInput.value = '';
+                return;
+            }
+
+            if (file.size > MAX_FILE_SIZE_BYTES) {
+                showAlert(`Ukuran file (${formatBytes(file.size)}) melebihi batas maksimal ${MAX_FILE_SIZE_MB} MB.`);
+                videoInput.value = '';
+                return;
+            }
+
+            currentFile = file;
+            let isMetadataLoaded = false;
+
+            // Tampilkan Indikator Loading Unggah
+            document.getElementById('uploadIdleState').classList.add('hidden');
+            document.getElementById('uploadLoadingState').classList.remove('hidden');
+            document.getElementById('uploadLoadingTitle').textContent = `Membaca "${file.name}"...`;
+            document.getElementById('uploadLoadingDesc').textContent = `Ukuran: ${formatBytes(file.size)} • Menyiapkan pratinjau...`;
+            document.getElementById('uploadProgressBar').style.width = '75%';
+
+            if (sourceVideo.src && sourceVideo.src.startsWith('blob:')) {
+                URL.revokeObjectURL(sourceVideo.src);
+            }
+
+            const objectUrl = URL.createObjectURL(file);
+
+            const finishUploadUI = () => {
+                if (isMetadataLoaded) return;
+                isMetadataLoaded = true;
+                clearTimeout(loadTimeout);
+
+                document.getElementById('uploadProgressBar').style.width = '100%';
+                const w = sourceVideo.videoWidth || 1280;
+                const h = sourceVideo.videoHeight || 720;
+                const dur = (sourceVideo.duration && isFinite(sourceVideo.duration)) ? sourceVideo.duration : 0;
+
+                document.getElementById('fileName').textContent = file.name;
+                document.getElementById('videoMeta').textContent = `${w}×${h} • ${formatDuration(dur)}`;
+                document.getElementById('originalSize').textContent = formatBytes(file.size);
+
+                // Reset UI Unggah & Masuk Workspace
+                document.getElementById('uploadIdleState').classList.remove('hidden');
+                document.getElementById('uploadLoadingState').classList.add('hidden');
+                document.getElementById('uploadProgressBar').style.width = '0%';
+
+                document.getElementById('uploadSection').classList.add('hidden');
+                document.getElementById('workspaceSection').classList.remove('hidden');
+                document.getElementById('settingsCard').classList.remove('hidden');
+                document.getElementById('progressSection').classList.add('hidden');
+                document.getElementById('resultSection').classList.add('hidden');
+
+                selectPreset('original_small');
+            };
+
+            // Fallback timeout jika event metadata lambat di browser mobile
+            const loadTimeout = setTimeout(() => {
+                if (!isMetadataLoaded && sourceVideo.readyState >= 1) {
+                    finishUploadUI();
+                } else if (!isMetadataLoaded) {
+                    document.getElementById('uploadIdleState').classList.remove('hidden');
+                    document.getElementById('uploadLoadingState').classList.add('hidden');
+                    showAlert('Waktu pemuatan video habis. Coba pilih ulang file video Anda.');
+                    videoInput.value = '';
+                }
+            }, 5000);
+
+            sourceVideo.onloadedmetadata = finishUploadUI;
+            sourceVideo.onloadeddata = finishUploadUI;
+
+            sourceVideo.onerror = () => {
+                if (isMetadataLoaded) return;
+                clearTimeout(loadTimeout);
+                document.getElementById('uploadIdleState').classList.remove('hidden');
+                document.getElementById('uploadLoadingState').classList.add('hidden');
+                showAlert('Gagal memuat video. File mungkin rusak atau codec tidak didukung browser.');
+                videoInput.value = '';
+            };
+
+            sourceVideo.src = objectUrl;
+            sourceVideo.load();
+        }
+
+        // Toggle Pengaturan Lanjutan
+        function toggleAdvanced() {
+            const panel = document.getElementById('advancedPanel');
+            const chevron = document.getElementById('advancedChevron');
+            panel.classList.toggle('hidden');
+            chevron.classList.toggle('rotate-180');
+        }
+
+        // Pilih Preset Kompresi
+        function selectPreset(preset) {
+            document.querySelectorAll('.preset-card').forEach(el => el.classList.remove('active'));
+            const activeCard = document.getElementById(`preset-${preset}`);
+            if (activeCard) activeCard.classList.add('active');
+
+            if (preset === 'original_small') {
+                resolutionSelect.value = '1';
+                const pixels = (sourceVideo.videoWidth || 1280) * (sourceVideo.videoHeight || 720);
+                if (pixels >= 3840 * 2160) {
+                    bitrateSlider.value = '6000';
+                } else if (pixels >= 1920 * 1080) {
+                    bitrateSlider.value = '3000';
+                } else if (pixels >= 1280 * 720) {
+                    bitrateSlider.value = '2000';
+                } else {
+                    bitrateSlider.value = '1400';
+                }
+            } else if (preset === 'balanced') {
+                resolutionSelect.value = '0.75';
+                bitrateSlider.value = '1400';
+            } else if (preset === 'light') {
+                resolutionSelect.value = '1';
+                bitrateSlider.value = '4500';
+            } else if (preset === 'extreme') {
+                resolutionSelect.value = '0.5';
+                bitrateSlider.value = '600';
+            }
+
+            updateSettingsUI();
+        }
+
+        function updateSettingsUI() {
+            const scale = parseFloat(resolutionSelect.value);
+            const bitrate = parseInt(bitrateSlider.value);
+
+            const scalePercent = Math.round(scale * 100);
+            document.getElementById('resLabel').textContent = scale === 1 ? '100% (Asli)' : `${scalePercent}%`;
+            document.getElementById('bitrateLabel').textContent = `${bitrate} kbps`;
+
+            if (sourceVideo.duration && isFinite(sourceVideo.duration)) {
+                // Kalkulasi sinkron antara target video bitrate + audio 128 kbps
+                const estBytes = ((bitrate + 128) * 1000 / 8) * sourceVideo.duration;
+                document.getElementById('estimatedSize').textContent = `~ ${formatBytes(estBytes)}`;
+            }
+        }
+
+        resolutionSelect.addEventListener('change', () => {
+            document.querySelectorAll('.preset-card').forEach(el => el.classList.remove('active'));
+            updateSettingsUI();
+        });
+
+        bitrateSlider.addEventListener('input', () => {
+            document.querySelectorAll('.preset-card').forEach(el => el.classList.remove('active'));
+            updateSettingsUI();
+        });
+
+        function setOutputFormat(val) {
+            formatSelect.value = val;
+            document.querySelectorAll('.fmt-btn').forEach(btn => {
+                btn.className = 'fmt-btn py-2.5 px-3 rounded-xl border border-slate-800 bg-slate-900/80 text-xs font-medium text-slate-300 hover:border-slate-700 transition-all text-center';
+            });
+            const activeBtn = document.getElementById(`fmt-${val}`);
+            if (activeBtn) {
+                activeBtn.className = 'fmt-btn active py-2.5 px-3 rounded-xl border border-indigo-500 bg-indigo-500/15 text-xs font-semibold text-white transition-all text-center';
+            }
+
+            const label = document.getElementById('formatLabel');
+            if (val === 'mp4') label.textContent = 'MP4 (.mp4)';
+            else if (val === 'webm') label.textContent = 'WebM (.webm)';
+            else label.textContent = 'Otomatis (Terbaik)';
+        }
+
+        function getSupportedMimeType() {
+            const selectedFormat = formatSelect ? formatSelect.value : 'auto';
+            const mp4Types = [
+                'video/mp4;codecs=avc1,mp4a.40.2',
+                'video/mp4;codecs=h264,aac',
+                'video/mp4'
+            ];
+            const webmTypes = [
+                'video/webm;codecs=vp9,opus',
+                'video/webm;codecs=vp8,opus',
+                'video/webm'
+            ];
+
+            const candidateTypes = selectedFormat === 'webm'
+                ? [...webmTypes, ...mp4Types]
+                : [...mp4Types, ...webmTypes];
+
+            for (const t of candidateTypes) {
+                if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)) {
+                    return t;
+                }
+            }
+            return '';
+        }
+
+        function cleanupCompression() {
+            isCompressing = false;
+            isFinalizing = false;
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+            if (sourceVideo) {
+                sourceVideo.pause();
+                sourceVideo.onended = null;
+            }
+            if (activeVideoEncoder && activeVideoEncoder.state !== 'closed') {
+                try { activeVideoEncoder.close(); } catch (e) {}
+                activeVideoEncoder = null;
+            }
+            if (activeAudioEncoder && activeAudioEncoder.state !== 'closed') {
+                try { activeAudioEncoder.close(); } catch (e) {}
+                activeAudioEncoder = null;
+            }
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                try { mediaRecorder.stop(); } catch (e) {}
+            }
+            if (audioCtx && audioCtx.state !== 'closed') {
+                try { audioCtx.close(); } catch (e) {}
+                audioCtx = null;
+            }
+        }
+
+        function cancelCompression() {
+            cleanupCompression();
+            document.getElementById('progressSection').classList.add('hidden');
+            document.getElementById('settingsCard').classList.remove('hidden');
+        }
+
+        function resetApp() {
+            cleanupCompression();
+            if (compressedBlobUrl) {
+                URL.revokeObjectURL(compressedBlobUrl);
+                compressedBlobUrl = null;
+            }
+            currentFile = null;
+            videoInput.value = '';
+            sourceVideo.removeAttribute('src');
+            sourceVideo.load();
+            resultVideo.removeAttribute('src');
+            resultVideo.load();
+
+            document.getElementById('workspaceSection').classList.add('hidden');
+            document.getElementById('uploadSection').classList.remove('hidden');
+            hideAlert();
+        }
+
+        function compressAgain() {
+            document.getElementById('resultSection').classList.add('hidden');
+            document.getElementById('settingsCard').classList.remove('hidden');
+        }
+
+        // Proses Ekspor & Kompresi Utama
+        async function startCompression() {
+            if (!currentFile || isCompressing) return;
+
+            const selectedFormat = formatSelect.value;
+            const canUseMp4Muxer = (selectedFormat === 'mp4' || selectedFormat === 'auto') &&
+                typeof VideoEncoder !== 'undefined' &&
+                typeof Mp4Muxer !== 'undefined';
+
+            if (canUseMp4Muxer) {
+                await startWebCodecsMp4Compression();
+            } else {
+                await startFallbackRecorderCompression(true);
+            }
+        }
+
+        async function startWebCodecsMp4Compression() {
+            try {
+                isCompressing = true;
+                isFinalizing = false;
+                hideAlert();
+
+                if (compressedBlobUrl) {
+                    URL.revokeObjectURL(compressedBlobUrl);
+                    compressedBlobUrl = null;
+                }
+
+                document.getElementById('settingsCard').classList.add('hidden');
+                document.getElementById('resultSection').classList.add('hidden');
+                document.getElementById('progressSection').classList.remove('hidden');
+
+                const expectedDuration = (sourceVideo.duration && isFinite(sourceVideo.duration)) ? sourceVideo.duration : 0;
+
+                document.getElementById('progressBar').style.width = '0%';
+                document.getElementById('progressPercent').textContent = '0%';
+                document.getElementById('progressStatus').textContent = 'Menyiapkan encoder video & audio...';
+                document.getElementById('rtDuration').textContent = `00:00 / ${formatDuration(expectedDuration)}`;
+                document.getElementById('rtCurrentSize').textContent = '0 KB';
+                document.getElementById('rtEta').textContent = 'Menghitung...';
+
+                const canvas = document.getElementById('processCanvas');
+                const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+
+                const scale = parseFloat(resolutionSelect.value);
+                const targetWidth = Math.max(240, Math.round((sourceVideo.videoWidth * scale) / 2) * 2);
+                const targetHeight = Math.max(180, Math.round((sourceVideo.videoHeight * scale) / 2) * 2);
+
+                canvas.width = targetWidth;
+                canvas.height = targetHeight;
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+
+                const bitrateBps = parseInt(bitrateSlider.value) * 1000;
+                let encodedBytesEstimate = 0;
+
+                // Ekstrak & encode audio asli agar suara tetap jernih di hasil MP4
+                let hasAudioTrack = false;
+                let audioBuffer = null;
+                try {
+                    const arrayBuffer = await currentFile.arrayBuffer();
+                    const tempAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    audioBuffer = await tempAudioCtx.decodeAudioData(arrayBuffer);
+                    await tempAudioCtx.close();
+                    if (audioBuffer && audioBuffer.numberOfChannels > 0) {
+                        hasAudioTrack = true;
+                    }
+                } catch (audioErr) {
+                    hasAudioTrack = false;
+                }
+
+                const muxerTarget = new Mp4Muxer.ArrayBufferTarget();
+                const muxerOptions = {
+                    target: muxerTarget,
+                    video: {
+                        codec: 'avc',
+                        width: targetWidth,
+                        height: targetHeight
+                    },
+                    fastStart: 'in-memory',
+                    firstTimestampBehavior: 'offset'
+                };
+
+                if (hasAudioTrack && typeof AudioEncoder !== 'undefined') {
+                    muxerOptions.audio = {
+                        codec: 'aac',
+                        numberOfChannels: Math.min(2, audioBuffer.numberOfChannels),
+                        sampleRate: audioBuffer.sampleRate
+                    };
+                }
+
+                const muxer = new Mp4Muxer.Muxer(muxerOptions);
+
+                // Encode seluruh track audio lebih dulu
+                if (hasAudioTrack && muxerOptions.audio) {
+                    const numChannels = muxerOptions.audio.numberOfChannels;
+                    const sampleRate = audioBuffer.sampleRate;
+                    let audioFailed = false;
+                    activeAudioEncoder = new AudioEncoder({
+                        output: (chunk, meta) => {
+                            encodedBytesEstimate += chunk.byteLength;
+                            muxer.addAudioChunk(chunk, meta);
+                        },
+                        error: (e) => {
+                            console.warn('AudioEncoder warning:', e);
+                            audioFailed = true;
+                        }
+                    });
+                    activeAudioEncoder.configure({
+                        codec: 'mp4a.40.2',
+                        numberOfChannels: numChannels,
+                        sampleRate: sampleRate,
+                        bitrate: 128000
+                    });
+
+                    const chunkSamples = 1024;
+                    const totalSamples = audioBuffer.length;
+                    for (let offset = 0; offset < totalSamples; offset += chunkSamples) {
+                        if (audioFailed) break;
+                        const length = Math.min(chunkSamples, totalSamples - offset);
+                        const planarData = new Float32Array(length * numChannels);
+                        for (let ch = 0; ch < numChannels; ch++) {
+                            const channelData = audioBuffer.getChannelData(ch).subarray(offset, offset + length);
+                            planarData.set(channelData, ch * length);
+                        }
+                        const audioData = new AudioData({
+                            format: 'f32-planar',
+                            sampleRate: sampleRate,
+                            numberOfFrames: length,
+                            numberOfChannels: numChannels,
+                            timestamp: Math.round((offset / sampleRate) * 1_000_000),
+                            data: planarData
+                        });
+                        activeAudioEncoder.encode(audioData);
+                        audioData.close();
+                    }
+                    if (!audioFailed && activeAudioEncoder.state === 'configured') {
+                        await activeAudioEncoder.flush();
+                    }
+                    if (activeAudioEncoder.state !== 'closed') {
+                        activeAudioEncoder.close();
+                    }
+                    activeAudioEncoder = null;
+                }
+
+                // Pastikan dimensi kelipatan 16 / 2 agar diterima validator H.264 Shopee & Android
+                const safeWidth = Math.max(256, Math.round(targetWidth / 16) * 16);
+                const safeHeight = Math.max(144, Math.round(targetHeight / 16) * 16);
+                canvas.width = safeWidth;
+                canvas.height = safeHeight;
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+
+                // Re-inisialisasi muxer dengan safeWidth & safeHeight serta audio AAC yang valid
+                const cleanMuxerTarget = new Mp4Muxer.ArrayBufferTarget();
+                const cleanMuxerOptions = {
+                    target: cleanMuxerTarget,
+                    video: {
+                        codec: 'avc',
+                        width: safeWidth,
+                        height: safeHeight
+                    },
+                    fastStart: 'in-memory'
+                };
+                if (hasAudioTrack && typeof AudioEncoder !== 'undefined') {
+                    cleanMuxerOptions.audio = {
+                        codec: 'aac',
+                        numberOfChannels: Math.min(2, audioBuffer.numberOfChannels),
+                        sampleRate: audioBuffer.sampleRate
+                    };
+                }
+                const finalMuxer = new Mp4Muxer.Muxer(cleanMuxerOptions);
+
+                // Ulangi encoding audio ke finalMuxer dengan konfigurasi yang sudah tervalidasi
+                if (hasAudioTrack && cleanMuxerOptions.audio) {
+                    const numChannels = cleanMuxerOptions.audio.numberOfChannels;
+                    const sampleRate = audioBuffer.sampleRate;
+                    activeAudioEncoder = new AudioEncoder({
+                        output: (chunk, meta) => {
+                            finalMuxer.addAudioChunk(chunk, meta);
+                        },
+                        error: (e) => console.warn('AudioEncoder warning:', e)
+                    });
+                    activeAudioEncoder.configure({
+                        codec: 'mp4a.40.2',
+                        numberOfChannels: numChannels,
+                        sampleRate: sampleRate,
+                        bitrate: 128000
+                    });
+                    const chunkSamples = 1024;
+                    const totalSamples = audioBuffer.length;
+                    for (let offset = 0; offset < totalSamples; offset += chunkSamples) {
+                        const length = Math.min(chunkSamples, totalSamples - offset);
+                        const planarData = new Float32Array(length * numChannels);
+                        for (let ch = 0; ch < numChannels; ch++) {
+                            const channelData = audioBuffer.getChannelData(ch).subarray(offset, offset + length);
+                            planarData.set(channelData, ch * length);
+                        }
+                        const audioData = new AudioData({
+                            format: 'f32-planar',
+                            sampleRate: sampleRate,
+                            numberOfFrames: length,
+                            numberOfChannels: numChannels,
+                            timestamp: Math.round((offset / sampleRate) * 1_000_000),
+                            data: planarData
+                        });
+                        activeAudioEncoder.encode(audioData);
+                        audioData.close();
+                    }
+                    await activeAudioEncoder.flush();
+                    activeAudioEncoder.close();
+                    activeAudioEncoder = null;
+                }
+
+                // Konfigurasi VideoEncoder H.264 Baseline Level 3.1/4.0 standar Shopee
+                const videoConfig = {
+                    codec: 'avc1.42E01F',
+                    width: safeWidth,
+                    height: safeHeight,
+                    bitrate: bitrateBps,
+                    framerate: 30,
+                    avc: { format: 'avc' }
+                };
+
+                const supportCheck = await VideoEncoder.isConfigSupported(videoConfig);
+                if (!supportCheck.supported) {
+                    videoConfig.codec = 'avc1.4D0028';
+                }
+
+                let encoderFailed = false;
+                activeVideoEncoder = new VideoEncoder({
+                    output: (chunk, meta) => {
+                        encodedBytesEstimate += chunk.byteLength;
+                        finalMuxer.addVideoChunk(chunk, meta);
+                    },
+                    error: (e) => {
+                        console.error('VideoEncoder error:', e);
+                        encoderFailed = true;
+                    }
+                });
+                activeVideoEncoder.configure(videoConfig);
+
+                // Reset posisi video ke awal (muted saat proses agar autoplay tidak diblokir HP)
+                sourceVideo.pause();
+                sourceVideo.muted = true;
+                sourceVideo.playbackRate = 1.0;
+                sourceVideo.currentTime = 0;
+
+                await new Promise(resolve => {
+                    if (sourceVideo.readyState >= 2 && sourceVideo.currentTime === 0) {
+                        resolve();
+                    } else {
+                        sourceVideo.onseeked = () => {
+                            sourceVideo.onseeked = null;
+                            resolve();
+                        };
+                    }
+                });
+
+                const exportStartTime = performance.now();
+                const targetFps = 30;
+                const frameDurationUs = Math.round(1_000_000 / targetFps);
+                const totalTargetFrames = Math.max(1, Math.round(expectedDuration * targetFps));
+                let frameIndex = 0;
+                let lastUiUpdate = 0;
+
+                // Encode frame dengan CFR (Constant Frame Rate 30fps) agar durasi mvhd/tkhd 100% sama dengan aslinya (mis. 00:33)
+                const captureCfrFrame = (idx, isKey) => {
+                    if (!activeVideoEncoder || activeVideoEncoder.state !== 'configured' || encoderFailed) return;
+                    if (sourceVideo.videoWidth === 0 || sourceVideo.videoHeight === 0) return;
+
+                    ctx.drawImage(sourceVideo, 0, 0, safeWidth, safeHeight);
+                    const tsUs = idx * frameDurationUs;
+                    const frame = new VideoFrame(canvas, {
+                        timestamp: tsUs,
+                        duration: frameDurationUs
+                    });
+                    activeVideoEncoder.encode(frame, { keyFrame: isKey });
+                    frame.close();
+                };
+
+                const finalizeMp4 = async () => {
+                    if (isFinalizing) return;
+                    isFinalizing = true;
+
+                    if (animationFrameId) {
+                        cancelAnimationFrame(animationFrameId);
+                        animationFrameId = null;
+                    }
+                    sourceVideo.pause();
+                    sourceVideo.muted = false;
+
+                    document.getElementById('progressStatus').textContent = 'Menyusun struktur MP4 standar Shopee...';
+                    document.getElementById('progressPercent').textContent = '99%';
+                    document.getElementById('progressBar').style.width = '99%';
+
+                    try {
+                        if (encoderFailed) {
+                            throw new Error('VideoEncoder gagal pada perangkat ini');
+                        }
+
+                        // Lengkapi sisa frame hingga totalTargetFrames agar durasi header MP4 pas 33 detik (tidak 5 detik)
+                        while (frameIndex < totalTargetFrames && activeVideoEncoder && activeVideoEncoder.state === 'configured') {
+                            if (activeVideoEncoder.encodeQueueSize > 8) {
+                                await new Promise(r => setTimeout(r, 15));
+                                continue;
+                            }
+                            captureCfrFrame(frameIndex, frameIndex % 30 === 0);
+                            frameIndex++;
+                        }
+
+                        if (activeVideoEncoder && activeVideoEncoder.state !== 'closed') {
+                            await activeVideoEncoder.flush();
+                            activeVideoEncoder.close();
+                            activeVideoEncoder = null;
+                        }
+
+                        finalMuxer.finalize();
+
+                        const mp4Buffer = cleanMuxerTarget.buffer;
+                        const finalBlob = new Blob([mp4Buffer], { type: 'video/mp4' });
+
+                        if (finalBlob.size < 10240 || frameIndex < 5) {
+                            throw new Error('Frame video tidak terekam sempurna');
+                        }
+
+                        document.getElementById('progressPercent').textContent = '100%';
+                        document.getElementById('progressBar').style.width = '100%';
+                        document.getElementById('rtDuration').textContent = `${formatDuration(expectedDuration)} / ${formatDuration(expectedDuration)}`;
+                        document.getElementById('rtCurrentSize').textContent = formatBytes(finalBlob.size);
+                        document.getElementById('rtEta').textContent = 'Selesai';
+
+                        compressedBlobUrl = URL.createObjectURL(finalBlob);
+                        showResult(finalBlob.size, compressedBlobUrl, 'video/mp4');
+                    } catch (finErr) {
+                        console.error('Finalize MP4 error, switching to fallback:', finErr);
+                        cleanupCompression();
+                        await startFallbackRecorderCompression(false);
+                    }
+                };
+
+                sourceVideo.onended = () => {
+                    finalizeMp4();
+                };
+
+                const encodeLoop = (now) => {
+                    if (!isCompressing || isFinalizing) return;
+
+                    if (encoderFailed) {
+                        finalizeMp4();
+                        return;
+                    }
+
+                    const currentTime = sourceVideo.currentTime || 0;
+                    const expectedFrameIdx = Math.min(totalTargetFrames - 1, Math.floor(currentTime * targetFps));
+
+                    if (sourceVideo.readyState >= 2 && activeVideoEncoder && activeVideoEncoder.encodeQueueSize < 8) {
+                        while (frameIndex <= expectedFrameIdx && frameIndex < totalTargetFrames) {
+                            captureCfrFrame(frameIndex, frameIndex === 0 || frameIndex % 30 === 0);
+                            frameIndex++;
+                        }
+                    }
+
+                    if (sourceVideo.ended || (expectedDuration > 0 && currentTime >= expectedDuration - 0.02)) {
+                        finalizeMp4();
+                        return;
+                    }
+
+                    const currentTimeMs = now || performance.now();
+                    if (currentTimeMs - lastUiUpdate > 120) {
+                        lastUiUpdate = currentTimeMs;
+                        const progressRatio = expectedDuration > 0 ? Math.min(0.98, currentTime / expectedDuration) : 0;
+                        const percent = Math.min(98, Math.round(progressRatio * 100));
+
+                        const elapsedSec = (currentTimeMs - exportStartTime) / 1000;
+                        let etaText = 'Menghitung...';
+                        if (progressRatio > 0.03) {
+                            const totalSec = elapsedSec / progressRatio;
+                            const remSec = Math.max(0, Math.ceil(totalSec - elapsedSec));
+                            etaText = remSec > 0 ? `± ${remSec} dtk` : 'Hampir selesai';
+                        }
+
+                        document.getElementById('progressBar').style.width = `${percent}%`;
+                        document.getElementById('progressPercent').textContent = `${percent}%`;
+                        document.getElementById('progressStatus').textContent = `Merender frame #${frameIndex}/${totalTargetFrames} (${safeWidth}×${safeHeight})...`;
+                        document.getElementById('rtDuration').textContent = `${formatDuration(currentTime)} / ${formatDuration(expectedDuration)}`;
+                        document.getElementById('rtCurrentSize').textContent = formatBytes(encodedBytesEstimate);
+                        document.getElementById('rtEta').textContent = etaText;
+                    }
+
+                    animationFrameId = requestAnimationFrame(encodeLoop);
+                };
+
+                await sourceVideo.play();
+                animationFrameId = requestAnimationFrame(encodeLoop);
+            } catch (err) {
+                console.error('WebCodecs MP4 error:', err);
+                cleanupCompression();
+                await startFallbackRecorderCompression(false);
+            }
+        }
+
+        // Fallback MediaRecorder (untuk WebM atau browser yang tidak mendukung WebCodecs)
+        async function startFallbackRecorderCompression(resetUi = true) {
+            try {
+                isCompressing = true;
+                isFinalizing = false;
+
+                if (resetUi) {
+                    document.getElementById('settingsCard').classList.add('hidden');
+                    document.getElementById('resultSection').classList.add('hidden');
+                    document.getElementById('progressSection').classList.remove('hidden');
+                }
+
+                const canvas = document.getElementById('processCanvas');
+                const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+
+                const scale = parseFloat(resolutionSelect.value);
+                const targetWidth = Math.max(240, Math.round((sourceVideo.videoWidth * scale) / 2) * 2);
+                const targetHeight = Math.max(180, Math.round((sourceVideo.videoHeight * scale) / 2) * 2);
+
+                canvas.width = targetWidth;
+                canvas.height = targetHeight;
+
+                sourceVideo.pause();
+                sourceVideo.muted = false;
+                sourceVideo.currentTime = 0;
+
+                const canvasStream = canvas.captureStream(30);
+                let combinedStream = canvasStream;
+
+                try {
+                    const videoStream = sourceVideo.captureStream ? sourceVideo.captureStream() : (sourceVideo.mozCaptureStream ? sourceVideo.mozCaptureStream() : null);
+                    if (videoStream && videoStream.getAudioTracks().length > 0) {
+                        combinedStream = new MediaStream([
+                            ...canvasStream.getVideoTracks(),
+                            ...videoStream.getAudioTracks()
+                        ]);
+                    }
+                } catch (e) {}
+
+                const bitrateBps = parseInt(bitrateSlider.value) * 1000;
+                const mimeType = getSupportedMimeType();
+                recordedChunks = [];
+                let currentEncodedBytes = 0;
+                const exportStartTime = performance.now();
+                const expectedDuration = sourceVideo.duration || 0;
+
+                const options = mimeType ? { mimeType, videoBitsPerSecond: bitrateBps } : { videoBitsPerSecond: bitrateBps };
+                mediaRecorder = new MediaRecorder(combinedStream, options);
+
+                mediaRecorder.ondataavailable = e => {
+                    if (e.data && e.data.size > 0) {
+                        recordedChunks.push(e.data);
+                        currentEncodedBytes += e.data.size;
+                    }
+                };
+
+                mediaRecorder.onstop = async () => {
+                    const finalMime = mimeType || 'video/webm';
+                    let blob = new Blob(recordedChunks, { type: finalMime });
+                    if (finalMime.includes('webm') && expectedDuration > 0) {
+                        blob = await fixWebmDuration(blob, expectedDuration * 1000);
+                    }
+                    compressedBlobUrl = URL.createObjectURL(blob);
+                    showResult(blob.size, compressedBlobUrl, finalMime);
+                };
+
+                const finishRecording = () => {
+                    if (isFinalizing) return;
+                    isFinalizing = true;
+                    if (animationFrameId) cancelAnimationFrame(animationFrameId);
+                    sourceVideo.pause();
+                    setTimeout(() => {
+                        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                            mediaRecorder.stop();
+                        }
+                    }, 200);
+                };
+
+                sourceVideo.onended = finishRecording;
+
+                mediaRecorder.start(250);
+                await sourceVideo.play();
+
+                let lastUiUpdate = 0;
+                let frameCount = 0;
+
+                const renderFrame = (now) => {
+                    if (!isCompressing || isFinalizing) return;
+
+                    const currentTime = sourceVideo.currentTime || 0;
+                    ctx.drawImage(sourceVideo, 0, 0, targetWidth, targetHeight);
+                    frameCount++;
+
+                    if (sourceVideo.ended || (expectedDuration > 0 && currentTime >= expectedDuration - 0.02)) {
+                        finishRecording();
+                        return;
+                    }
+
+                    const currentTimeMs = now || performance.now();
+                    if (currentTimeMs - lastUiUpdate > 120) {
+                        lastUiUpdate = currentTimeMs;
+                        const progressRatio = expectedDuration > 0 ? Math.min(0.99, currentTime / expectedDuration) : 0;
+                        const percent = Math.min(99, Math.round(progressRatio * 100));
+
+                        const elapsedSec = (currentTimeMs - exportStartTime) / 1000;
+                        let etaText = 'Menghitung...';
+                        if (progressRatio > 0.03) {
+                            const totalSec = elapsedSec / progressRatio;
+                            const remSec = Math.max(0, Math.ceil(totalSec - elapsedSec));
+                            etaText = remSec > 0 ? `± ${remSec} dtk` : 'Hampir selesai';
+                        }
+
+                        document.getElementById('progressBar').style.width = `${percent}%`;
+                        document.getElementById('progressPercent').textContent = `${percent}%`;
+                        document.getElementById('progressStatus').textContent = `Merender frame #${frameCount} (${targetWidth}×${targetHeight})...`;
+                        document.getElementById('rtDuration').textContent = `${formatDuration(currentTime)} / ${formatDuration(expectedDuration)}`;
+                        document.getElementById('rtCurrentSize').textContent = formatBytes(currentEncodedBytes);
+                        document.getElementById('rtEta').textContent = etaText;
+                    }
+
+                    animationFrameId = requestAnimationFrame(renderFrame);
+                };
+
+                animationFrameId = requestAnimationFrame(renderFrame);
+            } catch (err) {
+                cleanupCompression();
+                document.getElementById('progressSection').classList.add('hidden');
+                document.getElementById('settingsCard').classList.remove('hidden');
+                showAlert('Terjadi kesalahan saat memproses video: ' + err.message);
+            }
+        }
+
+        function showResult(newSizeBytes, url, mimeType) {
+            isCompressing = false;
+            isFinalizing = false;
+
+            document.getElementById('progressSection').classList.add('hidden');
+            const resultSection = document.getElementById('resultSection');
+            resultSection.classList.remove('hidden');
+
+            const oldSize = currentFile.size;
+            const savedBytes = Math.max(0, oldSize - newSizeBytes);
+            const savedPercent = oldSize > 0 ? Math.max(0, Math.round((savedBytes / oldSize) * 100)) : 0;
+
+            document.getElementById('resOldSize').textContent = formatBytes(oldSize);
+            document.getElementById('resNewSize').textContent = formatBytes(newSizeBytes);
+            document.getElementById('savedBadge').textContent = savedBytes > 0
+                ? `Berhasil hemat ${savedPercent}% ukuran file (${formatBytes(savedBytes)} lebih ringan)`
+                : 'Kompresi selesai dengan durasi & kualitas terjaga';
+
+            resultVideo.src = url;
+            const isActualMp4 = mimeType.toLowerCase().includes('mp4');
+            const ext = isActualMp4 ? 'mp4' : 'webm';
+            document.getElementById('resFileFormat').textContent = ext.toUpperCase();
+            const baseName = currentFile.name.replace(/\.[^/.]+$/, '');
+            compressedFileName = `${baseName}_kompres.${ext}`;
+
+            resultVideo.onloadedmetadata = () => {
+                if (resultVideo.duration === Infinity || isNaN(resultVideo.duration)) {
+                    resultVideo.currentTime = 1e101;
+                    resultVideo.ontimeupdate = () => {
+                        resultVideo.ontimeupdate = null;
+                        resultVideo.currentTime = 0;
+                    };
+                }
+            };
+
+            resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        // Helper untuk menyuntikkan metadata durasi akurat pada container WebM/Matroska
+        async function fixWebmDuration(blob, durationMs) {
+            try {
+                const buffer = await blob.arrayBuffer();
+                const bytes = new Uint8Array(buffer);
+                for (let i = 0; i < Math.min(bytes.length - 12, 4096); i++) {
+                    if (bytes[i] === 0x44 && bytes[i + 1] === 0x89) {
+                        const sizeByte = bytes[i + 2];
+                        if (sizeByte === 0x88) {
+                            const view = new DataView(buffer, i + 3, 8);
+                            view.setFloat64(0, durationMs, false);
+                            return new Blob([buffer], { type: blob.type });
+                        } else if (sizeByte === 0x84) {
+                            const view = new DataView(buffer, i + 3, 4);
+                            view.setFloat32(0, durationMs, false);
+                            return new Blob([buffer], { type: blob.type });
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn('Skip WebM duration patch:', e);
+            }
+            return blob;
+        }
+
+        function triggerDownload() {
+            if (!compressedBlobUrl) return;
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = compressedBlobUrl;
+            a.download = compressedFileName;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => document.body.removeChild(a), 100);
+        }
+    </script>
+</body>
+</html>
